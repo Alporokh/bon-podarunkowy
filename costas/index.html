@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Bon podarunkowy - COSTAS Salon Urody</title>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../assets/voucher.css">
+<style>
+  /* ---------- Fonts as on costas.pl (self-hosted, latin + latin-ext for Polish) ---------- */
+  @font-face { font-family: "CST Serif"; font-weight: 400; font-style: normal; src: url(../assets/fonts/dm-serif-display-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  @font-face { font-family: "CST Serif"; font-weight: 400; font-style: normal; src: url(../assets/fonts/dm-serif-display-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF; }
+  @font-face { font-family: "CST Serif"; font-weight: 400; font-style: italic; src: url(../assets/fonts/dm-serif-display-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  @font-face { font-family: "CST Serif"; font-weight: 400; font-style: italic; src: url(../assets/fonts/dm-serif-display-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02AF; }
+  /* DM Sans is a variable font: one file covers every weight */
+  @font-face { font-family: "CST Sans"; font-weight: 100 1000; font-style: normal; src: url(../assets/fonts/dm-sans-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  @font-face { font-family: "CST Sans"; font-weight: 100 1000; font-style: normal; src: url(../assets/fonts/dm-sans-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02AF; }
+
+  :root {
+    --bg: #FAF8EF; --panel: #FFFFFF; --ink: #1E2B22; --muted: #5A5F55; --line: #E6E1CB;
+    --accent: #244833; --accent-ink: #FAF8EF;
+    --display: "CST Serif", Georgia, serif; --body: "CST Sans", system-ui, sans-serif;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">COSTAS Salon Urody · Poznań</div>
+      <h1>Bon podarunkowy</h1>
+    </div>
+  </header>
+
+  <div class="layout">
+    <form id="form" autocomplete="off" onsubmit="return false">
+      <div class="field">
+        <label for="number">Numer bonu</label>
+        <div class="num-row">
+          <input id="number" required>
+          <button type="button" class="ghost" id="nextNumber" title="Następny wolny numer">Nowy</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="name">Imię i nazwisko osoby obdarowanej</label>
+        <input id="name" placeholder="np. Anna Kowalska" required>
+      </div>
+      <div class="field">
+        <label for="itemSelect" id="itemLabel">Zabieg</label>
+        <select id="itemSelect"></select>
+        <input id="item" placeholder="Wpisz nazwę zabiegu" hidden>
+      </div>
+      <div class="field">
+        <label for="amount">Kwota (opcjonalnie)</label>
+        <input id="amount" inputmode="numeric" placeholder="np. 300">
+        <p class="hint">Bon na kwotę: zostaw „bez zabiegu” i wpisz kwotę. Bon kwotowy obowiązuje na wszystkie usługi salonu.</p>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="issued">Data zakupu</label>
+          <input id="issued" type="date">
+        </div>
+        <div class="field">
+          <label for="valid">Ważny do</label>
+          <input id="valid" type="date">
+        </div>
+      </div>
+      <p class="hint" id="validHint"></p>
+    </form>
+
+    <section class="preview" aria-label="Podgląd bonu">
+      <div class="canvas-frame"><canvas id="voucher" width="2400" height="1500"></canvas></div>
+
+      <div class="actions">
+        <button class="btn" type="button" id="download">Pobierz JPEG</button>
+        <button class="btn secondary" type="button" id="share">Wyślij klientowi</button>
+      </div>
+
+      <div class="send-box" id="sendBox" hidden>
+        <h2>Wyślij bon</h2>
+        <p class="hint">Na tym urządzeniu nie da się dołączyć pliku automatycznie. Bon został pobrany i skopiowany do schowka - otwórz wiadomość poniżej i wklej obraz (Ctrl+V) albo dołącz pobrany plik.</p>
+        <div class="field">
+          <label for="email">E-mail klienta (opcjonalnie)</label>
+          <input id="email" type="email" placeholder="klient@example.com">
+        </div>
+        <div class="actions" style="margin-top:0">
+          <button class="btn" type="button" id="mailBtn">Otwórz e-mail</button>
+          <button class="btn secondary" type="button" id="waBtn">Otwórz WhatsApp</button>
+          <button class="btn secondary" type="button" id="copyText">Kopiuj treść wiadomości</button>
+        </div>
+      </div>
+
+      <details class="history">
+        <summary>Ostatnio wystawione bony na tym urządzeniu</summary>
+        <table><thead><tr><th>Nr</th><th>Osoba</th><th>Zabieg</th><th>Ważny do</th></tr></thead><tbody id="historyBody"></tbody></table>
+      </details>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../assets/voucher.js"></script>
+<script>
+Voucher.start({
+  key: "costas",
+  prefix: "CST",
+  // the salon rules give no fixed period ("termin ważności, jeśli obowiązuje, jest wpisany na bonie");
+  // 6 months is the default here and can be changed per voucher
+  validityMonths: 6,
+  itemLabel: "Zabieg",
+  // treatment names from the price list on costas.pl/cennik (names only, prices change)
+  items: {
+    "Depilacja laserowa": [
+      "Depilacja laserowa - broda, wąsik lub szyja",
+      "Depilacja laserowa - policzki, palce rąk lub nóg, linia brzucha",
+      "Depilacja laserowa - cała twarz",
+      "Depilacja laserowa - pachy",
+      "Depilacja laserowa - bikini, biała linia",
+      "Depilacja laserowa - bikini klasyczne",
+      "Depilacja laserowa - bikini francuskie",
+      "Depilacja laserowa - głębokie bikini",
+      "Depilacja laserowa - przedramiona lub ramiona",
+      "Depilacja laserowa - całe ręce",
+      "Depilacja laserowa - brzuch lub pośladki",
+      "Depilacja laserowa - łydki",
+      "Depilacja laserowa - uda",
+      "Depilacja laserowa - całe nogi",
+      "Depilacja laserowa - klatka piersiowa",
+      "Depilacja laserowa - kark",
+      "Depilacja laserowa - plecy",
+      "Depilacja laserowa - pakiet: głębokie bikini + pachy",
+      "Depilacja laserowa - pakiet: głębokie bikini + pachy + łydki",
+      "Depilacja laserowa - pakiet: głębokie bikini + całe nogi",
+      "Depilacja laserowa - pakiet: głębokie bikini + pachy + całe nogi",
+      "Depilacja laserowa - pakiet: głębokie bikini + pachy + całe nogi + cała twarz"
+    ],
+    "Depilacja woskiem": [
+      "Depilacja woskiem - wąsik",
+      "Depilacja woskiem - pachy",
+      "Depilacja woskiem - bikini klasyczne",
+      "Depilacja woskiem - bikini brazylijskie",
+      "Depilacja woskiem - całe nogi"
+    ],
+    "Usuwanie tatuażu i makijażu permanentnego": [
+      "Laserowe usuwanie tatuażu (5 x 5 cm)",
+      "Laserowe usuwanie makijażu permanentnego"
+    ],
+    "Oczyszczanie twarzy": [
+      "Oczyszczanie manualne + maska",
+      "Oczyszczanie wodorowe + peeling kawitacyjny",
+      "Oczyszczanie wodorowe + kawitacja + infuzja tlenowa",
+      "Oczyszczanie wodorowe + kwasy",
+      "Oczyszczanie manualne + kwasy + maska",
+      "Oczyszczanie pleców"
+    ],
+    "Masaż i pielęgnacja twarzy": [
+      "Masaż twarzy, szyi i dekoltu",
+      "Masaż twarzy + maska algowa",
+      "Peeling kawitacyjny + maska algowa",
+      "Peeling kawitacyjny - twarz, szyja, dekolt",
+      "Infuzja tlenowa"
+    ],
+    "Dermapen i Mezo BB Glow": [
+      "Dermapen - twarz",
+      "Dermapen - szyja",
+      "Dermapen - dekolt",
+      "Dermapen - skóra głowy",
+      "Dermapen - szyja + dekolt",
+      "Dermapen - twarz + szyja + dekolt",
+      "Mezo BB Glow - twarz",
+      "Mezo BB Glow - twarz + szyja",
+      "Mezo BB Glow - twarz + szyja + dekolt"
+    ],
+    "Usuwanie naczynek IPL i E-Light": [
+      "Usuwanie naczynek IPL - 1 strefa",
+      "Usuwanie naczynek IPL - 2 strefy",
+      "Usuwanie naczynek IPL - 3 strefy",
+      "Usuwanie naczynek IPL - 4 strefy",
+      "Fotoodmładzanie E-Light - dłonie",
+      "Fotoodmładzanie E-Light - twarz, uda, ramiona, pośladki lub brzuch",
+      "Fotoodmładzanie E-Light - dekolt",
+      "Fotoodmładzanie E-Light - twarz + szyja"
+    ],
+    "RF lifting": [
+      "RF lifting - twarz",
+      "RF lifting - twarz + szyja + maseczka",
+      "RF lifting - pakiet 5 zabiegów",
+      "RF lifting - linia brzucha",
+      "RF laser Exeo - twarz",
+      "RF laser Exeo - twarz, szyja, dekolt"
+    ],
+    "Radiofrekwencja mikroigłowa": [
+      "RF mikroigłowa - cała twarz",
+      "RF mikroigłowa - szyja",
+      "RF mikroigłowa - dekolt",
+      "RF mikroigłowa - twarz + szyja",
+      "RF mikroigłowa - twarz + szyja + dekolt",
+      "RF mikroigłowa - oczy, powieki",
+      "RF mikroigłowa - owal twarzy, podbródek",
+      "RF mikroigłowa - dłonie",
+      "RF mikroigłowa - blizny",
+      "RF mikroigłowa - piersi i rozstępy",
+      "RF mikroigłowa - 1/2 brzucha",
+      "RF mikroigłowa - cały brzuch",
+      "RF mikroigłowa - kolana",
+      "RF mikroigłowa - ramiona",
+      "RF mikroigłowa - plecy, pośladki",
+      "RF mikroigłowa - uda"
+    ],
+    "Peelingi chemiczne": [
+      "Peeling chemiczny (migdałowy, laktobionowy lub salicylowy)",
+      "Peeling Retiglow",
+      "Peeling PRX-T33",
+      "Peeling Retix C",
+      "Peeling Mesopeel Modified",
+      "Peeling TCA",
+      "Peeling Jessnera",
+      "Green Sea Peel",
+      "Peeling kwasowy na ramiona"
+    ],
+    "Terapia trądziku": [
+      "Terapia trądziku - twarz",
+      "Terapia trądziku - twarz + szyja",
+      "Terapia trądziku - twarz + szyja + dekolt",
+      "Terapia trądziku - plecy",
+      "Terapia trądziku - pakiet 5 zabiegów na twarz"
+    ],
+    "Medycyna estetyczna": [
+      "Zabieg na zmarszczki mimiczne",
+      "Powiększanie i modelowanie ust",
+      "Wypełnianie bruzd nosowo-wargowych - 1 ml",
+      "Wypełnianie linii marionetki - 1 ml",
+      "Wolumetria (kontur twarzy, nosa, podbródka)",
+      "Mezoterapia igłowa - twarz",
+      "Mezoterapia igłowa - twarz i szyja",
+      "Mezoterapia igłowa - twarz, szyja, dekolt",
+      "Mezoterapia igłowa - okolice oczu",
+      "Mezoterapia igłowa - skóra głowy",
+      "Lipoliza iniekcyjna - twarz",
+      "Lipoliza iniekcyjna - ciało (1 ampułka 5 ml)"
+    ],
+    "Fryzjer": [
+      "Strzyżenie damskie z modelowaniem",
+      "Strzyżenie męskie",
+      "Modelowanie",
+      "Koloryzacja odrostu",
+      "Balejaż, ombre, sombre",
+      "Airtouch",
+      "Upięcia, fale i loki",
+      "Intensywna regeneracja włosów",
+      "Odbudowa włosów (keratyna, odbudowa na zimno)"
+    ],
+    "Paznokcie": [
+      "Manicure",
+      "Pedicure"
+    ]
+  },
+  fileSlug: "costas",
+  site: "costas.pl",
+  phone: "+48 518 899 978",
+  address: "ul. Władysława Sikorskiego 2, 61-535 Poznań",
+  salon: "COSTAS Salon Urody",
+  message: (v) =>
+    `Dzień dobry,\n\nw załączniku przesyłamy bon podarunkowy salonu COSTAS nr ${v.number} dla ${v.name}` +
+    (v.item ? ` na zabieg: ${v.item}` : "") +
+    (v.amount ? ` o wartości ${v.amount}` : "") +
+    `.\nBon jest ważny do ${v.validText}. Wizytę można umówić przez Booksy, telefonicznie lub na WhatsAppie pod numerem +48 518 899 978. Przy rezerwacji prosimy powiedzieć, że to wizyta z bonem.\n\nDziękujemy i pozdrawiamy,\nCOSTAS Salon Urody\nul. Władysława Sikorskiego 2, Poznań`,
+  subject: (v) => `Bon podarunkowy COSTAS nr ${v.number}`,
+  fonts: ['400 40px "CST Serif"', 'italic 400 40px "CST Serif"', '300 40px "CST Sans"', '400 40px "CST Sans"', '500 40px "CST Sans"'],
+
+  // logo (crown + COSTAS + BEAUTY SALON) and the crown for the background, both in cream.
+  // The SVGs have only a viewBox, so a pixel size is added before drawing them on canvas.
+  async prepare({ assets, loadImage }) {
+    const svgImage = async (url, color, w) => {
+      const svg = await (await fetch(url)).text();
+      const [, , vw, vh] = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+      const sized = svg
+        .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${color}"`)
+        .replace("<svg ", `<svg width="${w}" height="${Math.round(w * vh / vw)}" `);
+      const img = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(sized));
+      return { img, ratio: vh / vw };
+    };
+    const [logo, crown] = await Promise.allSettled([
+      svgImage("../assets/brands/costas-logo.svg", "#FAF8EF", 1200),
+      svgImage("../assets/brands/costas-crown.svg", "#FAF8EF", 1600)
+    ]);
+    if (logo.status === "fulfilled") assets.logo = logo.value;
+    if (crown.status === "fulfilled") assets.crown = crown.value;
+  },
+
+  /* Forest-green card in the colours of costas.pl */
+  draw(v, { ctx, W, H, spaced, fit, wrapFit, diagonalGradient, assets }) {
+    const b = this;
+    const CREAM = "#FAF8EF", soft = "rgba(250,248,239,0.74)", SAGE = "#B9D0B4";
+    const SERIF = (s, st = "") => `${st} 400 ${s}px "CST Serif", Georgia, serif`;
+    const SANS = (s, w = 400) => `${w} ${s}px "CST Sans", system-ui, sans-serif`;
+    const P = 150;
+
+    ctx.fillStyle = diagonalGradient(135, [[0, "#18301F"], [0.6, "#244833"], [1, "#2E5A40"]]);
+    ctx.fillRect(0, 0, W, H);
+
+    // the crown from the logo, large and faint, bottom right
+    if (assets.crown) {
+      const cw = 1150, ch = cw * assets.crown.ratio;
+      ctx.save(); ctx.globalAlpha = 0.05;
+      ctx.drawImage(assets.crown.img, W - cw + 120, H - ch - 60, cw, ch); ctx.restore();
+    }
+
+    ctx.textBaseline = "alphabetic";
+    if (assets.logo) {
+      const lw = 380, lh = lw * assets.logo.ratio;
+      ctx.drawImage(assets.logo.img, P, 105, lw, lh);
+    } else {
+      ctx.fillStyle = CREAM; ctx.font = SERIF(72);
+      spaced("COSTAS", P, 250, 72 * 0.06);
+    }
+    ctx.fillStyle = SAGE; ctx.font = SANS(30, 500);
+    spaced("BON PODARUNKOWY", W - P, 230, 30 * 0.24, "right");
+
+    // recipient
+    ctx.fillStyle = SAGE; ctx.font = SANS(28, 500);
+    spaced("DLA", P, 560, 28 * 0.26);
+    const name = v.name || "Imię i nazwisko";
+    ctx.fillStyle = v.name ? CREAM : "rgba(250,248,239,0.35)";
+    const ns = fit(name, (s) => SERIF(s), 150, 70, W - 2 * P);
+    ctx.font = SERIF(ns); ctx.fillText(name, P, 560 + 36 + ns * 0.92);
+
+    // treatment, or the amount alone when there is no treatment
+    const y = 560 + 36 + ns * 0.92 + 145;
+    const main = v.item ? ["ZABIEG", v.item] : v.amount ? ["WARTOŚĆ BONU", v.amount] : null;
+    if (main) {
+      ctx.fillStyle = SAGE; ctx.font = SANS(28, 500);
+      spaced(main[0], P, y, 28 * 0.26);
+      const w = wrapFit(main[1], (s) => SERIF(s, "italic"), 70, 40, W - 2 * P - 250, 2);
+      ctx.fillStyle = CREAM; ctx.font = SERIF(w.size, "italic");
+      w.lines.forEach((l, i) => ctx.fillText(l, P, y + 28 + w.size * 1.0 + i * w.size * 1.18));
+    }
+
+    // footer rule + details
+    const ry = 1160;
+    ctx.fillStyle = "rgba(250,248,239,0.22)"; ctx.fillRect(P, ry, W - 2 * P, 2);
+
+    const cols = [["NUMER BONU", v.number || "-"], ["WAŻNY DO", v.validText || "-"]];
+    // with both a treatment and an amount, the amount gets its own footer column
+    if (v.item && v.amount) cols.push(["WARTOŚĆ", v.amount]);
+    cols.forEach(([label, val], i) => {
+      const x = P + i * 470;
+      ctx.fillStyle = SAGE; ctx.font = SANS(25, 500); spaced(label, x, ry + 88, 25 * 0.24);
+      ctx.fillStyle = CREAM; ctx.font = SANS(50, 300); ctx.fillText(val, x, ry + 160);
+    });
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = CREAM; ctx.font = SANS(32, 500); ctx.fillText(b.salon, W - P, ry + 86);
+    ctx.fillStyle = soft; ctx.font = SANS(29, 300);
+    ctx.fillText(b.address, W - P, ry + 134);
+    ctx.fillText(`${b.phone}  ·  ${b.site}`, W - P, ry + 180);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "rgba(250,248,239,0.48)"; ctx.font = SANS(23, 300);
+    ctx.fillText("Bon imienny, nie podlega wymianie na gotówkę. Wizytę umów przez Booksy, telefonicznie lub na WhatsAppie i powiedz, że masz bon.", P, H - 70);
+  }
+});
+</script>
+</body>
+</html>
