@@ -105,9 +105,8 @@
 Voucher.start({
   key: "costas",
   prefix: "CST",
-  // the salon rules give no fixed period ("termin ważności, jeśli obowiązuje, jest wpisany na bonie");
-  // 6 months is the default here and can be changed per voucher
-  validityMonths: 6,
+  // vouchers are valid 3 months from purchase (owner, 2026-12-09); the date can still be changed per voucher
+  validityMonths: 3,
   itemLabel: "Zabieg",
   // treatment names from the price list on costas.pl/cennik (names only, prices change)
   items: {

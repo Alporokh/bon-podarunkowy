@@ -28,11 +28,15 @@
       .replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   }
 
+  // Polish plural: 1 miesiąc, 2-4 miesiące (not 12-14), otherwise miesięcy
+  const plMonths = (n) => n === 1 ? "miesiąc"
+    : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "miesiące" : "miesięcy";
+
   // UI strings - Polish by default, a page can override any of them via `ui`
   const DEFAULT_UI = {
     noItem: "- bez zabiegu -",
     customItem: "Inny zabieg (wpisz)…",
-    validHint: (m) => `Ważność liczona automatycznie: ${m} miesięcy od daty zakupu. Możesz ją zmienić ręcznie.`,
+    validHint: (m) => `Ważność liczona automatycznie: ${m} ${plMonths(m)} od daty zakupu. Możesz ją zmienić ręcznie.`,
     needNumber: "Wpisz numer bonu.",
     needName: "Wpisz imię i nazwisko osoby obdarowanej.",
     downloaded: "Bon pobrany jako JPEG.",
